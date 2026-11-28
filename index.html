@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blackjack</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        /* Vlastní styly pro karty a herní plochu */
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background-color: #1a202c; /* Tmavé pozadí pro lepší kontrast */
+            color: #e2e8f0; /* Světlý text */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+            margin: 0;
+        }
+        .game-container {
+            background-color: #2d3748; /* Tmavší pozadí kontejneru */
+            border-radius: 1rem;
+            padding: 2rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 900px;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+        .game-container h1 {
+            width: 100%;
+            margin: 0 0 0.25rem;
+            text-align: center;
+            font-size: 1.875rem;
+            line-height: 1.2;
+        }
+        .hand-section h2 {
+            margin: 0 0 0.5rem;
+            font-size: 1.25rem;
+        }
+        .hand-section {
+            background-color: #4a5568;
+            border-radius: 0.75rem;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .cards-display {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            min-height: 80px; /* Zajistí prostor i pro prázdné ruce */
+            align-items: center;
+        }
+        .card {
+            background-color: #fff;
+            color: #2d3748;
+            border: 1px solid #cbd5e0;
+            border-radius: 0.5rem;
+            padding: 0.5rem 0.75rem;
+            font-weight: bold;
+            font-size: 1.25rem;
+            min-width: 60px;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        .card.hidden {
+            background-color: #a0aec0; /* Barva pro skrytou kartu dealera */
+            color: #4a5568;
+            font-size: 1rem;
+        }
+        .controls button, .game-actions button {
+            background-color: #4299e1; /* Modré tlačítko */
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            font-weight: bold;
+            transition: background-color 0.2s ease-in-out, transform 0.1s ease-in-out;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border: none;
+            outline: none;
+            cursor: pointer;
+        }
+        .controls button:hover, .game-actions button:hover {
+            background-color: #3182ce;
+            transform: translateY(-1px);
+        }
+        .controls button:active, .game-actions button:active {
+            transform: translateY(0);
+            box-shadow: none;
+        }
+        .controls button:disabled, .game-actions button:disabled {
+            background-color: #a0aec0;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+        .controls button:focus-visible, .game-actions button:focus-visible,
+        .modal-buttons button:focus-visible {
+            outline: 3px solid #facc15;
+            outline-offset: 3px;
+        }
+        .game-actions, .controls, .score-row {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .message-box {
+            background-color: #2b6cb0; /* Modrá pro zprávy */
+            color: white;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            text-align: center;
+            font-weight: bold;
+            margin-top: 1rem;
+            min-height: 50px; /* Zajistí, že se box nezmenší */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+        }
+        .score-display {
+            background-color: #63b3ed;
+            color: #2d3748;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            font-weight: bold;
+            text-align: center;
+            margin-top: 1rem;
+            width: fit-content;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+        /* Styl pro tlačítko Zpět na Dashboard */
+        .back-to-dashboard-link {
+            display: block; /* Aby zabíralo celou šířku a bylo na samostatném řádku */
+            width: fit-content; /* Aby se šířka přizpůsobila obsahu */
+            background-color: #4a4a4a;
+            color: #fff;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            text-decoration: none;
+            font-weight: bold;
+            margin-bottom: 1.5rem; /* Mezera pod tlačítkem */
+            transition: background-color 0.2s ease;
+            position: absolute; /* Umožní umístění mimo tok dokumentu */
+            top: 1rem; /* Odsazení odshora */
+            left: 1rem; /* Odsazení zleva */
+            z-index: 100; /* Zajistí, že bude nad ostatními prvky */
+        }
+        .back-to-dashboard-link:hover {
+            background-color: #6a6a6a;
+        }
+        .back-to-dashboard-link:focus {
+            outline: 2px solid #facc15;
+            outline-offset: 2px;
+        }
+
+        /* Responzivní úpravy */
+        @media (min-width: 640px) {
+            .game-container {
+                flex-direction: row;
+                flex-wrap: wrap;
+                justify-content: space-between;
+            }
+            .hand-section {
+                flex: 1;
+                min-width: 45%;
+            }
+            .controls, .game-actions {
+                width: 100%;
+                display: flex;
+                justify-content: center;
+                gap: 1rem;
+                flex-wrap: wrap;
+            }
+        }
+        
+        /* Modální okno pro nápovědu */
+        .modal {
+            display: flex;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.6);
+            justify-content: center;
+            align-items: flex-start;
+            padding: 1rem 0;
+        }
+        .modal[hidden] {
+            display: none;
+        }
+        .modal-content {
+            background-color: #2d3748;
+            color: #e2e8f0;
+            margin: auto;
+            padding: 20px;
+            border: 1px solid #4a5568;
+            width: 80%;
+            max-width: 600px;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 8px 0 rgba(0,0,0,0.4),0 6px 20px 0 rgba(0,0,0,0.3);
+        }
+        .modal-content h3 {
+            color: #facc15;
+            text-align: center;
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+        }
+        .modal-content p, .modal-content ul {
+            text-align: left;
+            margin-bottom: 1rem;
+        }
+        .modal-content li + li {
+            margin-top: 0.5rem;
+        }
+        .modal-content ul {
+            list-style-type: disc;
+            margin-left: 20px;
+        }
+        .modal-buttons {
+            text-align: center;
+            margin-top: 1rem;
+        }
+        .modal-buttons button {
+            background-color: #4299e1;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-weight: bold;
+            border: 0;
+            cursor: pointer;
+        }
+
+        @media (max-width: 639px) {
+            body {
+                justify-content: flex-start;
+                padding: 0.5rem;
+            }
+            .game-container {
+                padding: 1rem;
+                gap: 1rem;
+            }
+            .controls button, .game-actions button {
+                width: 100%;
+            }
+            .modal-content {
+                width: calc(100% - 1rem);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+            }
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+        .full-width {
+            width: 100%;
+        }
+        .settings-panel, .statistics-panel {
+            width: 100%;
+            background: #374151;
+            border: 1px solid #64748b;
+            border-radius: 0.75rem;
+            padding: 1rem;
+        }
+        .settings-panel h2, .statistics-panel h2 {
+            margin: 0 0 0.75rem;
+            font-size: 1.25rem;
+        }
+        .settings-grid, .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 0.75rem 1rem;
+            align-items: end;
+        }
+        .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+        .field-group label {
+            font-weight: 700;
+        }
+        select, input[type="number"] {
+            width: 100%;
+            min-height: 44px;
+            padding: 0.55rem;
+            border: 2px solid #94a3b8;
+            border-radius: 0.5rem;
+            background: #111827;
+            color: #f8fafc;
+            font: inherit;
+        }
+        input[type="range"] {
+            width: 100%;
+            min-height: 32px;
+        }
+        select:focus-visible, input:focus-visible, summary:focus-visible {
+            outline: 3px solid #facc15;
+            outline-offset: 2px;
+        }
+        .casino-panel {
+            margin-top: 1rem;
+            padding: 0.85rem;
+            border-radius: 0.65rem;
+            background: #14532d;
+        }
+        .casino-summary {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem 1.5rem;
+            align-items: end;
+        }
+        .casino-summary p {
+            margin: 0;
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+        .compact-field {
+            max-width: 220px;
+        }
+        .settings-panel button, .insurance-actions button {
+            background-color: #2563eb;
+            color: white;
+            min-height: 44px;
+            padding: 0.6rem 1rem;
+            border: 0;
+            border-radius: 0.55rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .settings-panel button:hover, .insurance-actions button:hover {
+            background-color: #1d4ed8;
+        }
+        .settings-panel button:focus-visible, .insurance-actions button:focus-visible {
+            outline: 3px solid #facc15;
+            outline-offset: 3px;
+        }
+        .settings-panel button:disabled, .insurance-actions button:disabled {
+            background: #6b7280;
+            cursor: not-allowed;
+        }
+        .player-hands {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 0.75rem;
+        }
+        .player-hand {
+            background: #334155;
+            border: 2px solid #64748b;
+            border-radius: 0.65rem;
+            padding: 0.75rem;
+        }
+        .player-hand.active-hand {
+            border-color: #facc15;
+            box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25);
+        }
+        .player-hand h3 {
+            margin: 0 0 0.5rem;
+            font-size: 1rem;
+        }
+        .hand-meta, .hand-result {
+            margin: 0.5rem 0 0;
+        }
+        .insurance-actions {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            padding: 0.75rem;
+            border-radius: 0.65rem;
+            background: #78350f;
+        }
+        .stat-card {
+            background: #1f2937;
+            border-radius: 0.55rem;
+            padding: 0.65rem;
+        }
+        .stat-card strong, .stat-card span {
+            display: block;
+        }
+        .stat-card span {
+            margin-top: 0.25rem;
+            font-size: 1.15rem;
+        }
+        .history-details {
+            margin-top: 1rem;
+        }
+        .history-details summary {
+            min-height: 44px;
+            cursor: pointer;
+            font-weight: 700;
+        }
+        .history-list {
+            max-height: 18rem;
+            overflow: auto;
+            margin: 0.75rem 0 0;
+            padding-left: 1.5rem;
+        }
+        .history-list li + li {
+            margin-top: 0.45rem;
+        }
+        .warning-text {
+            color: #fde68a;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body>
+
+    <main id="game-container" class="game-container" aria-labelledby="game-title">
+        <h1 id="game-title">Blackjack</h1>
+
+        <section class="settings-panel" aria-labelledby="settings-heading">
+            <h2 id="settings-heading">Režim a nastavení</h2>
+            <div class="settings-grid">
+                <div class="field-group">
+                    <label for="game-mode">Herní režim</label>
+                    <select id="game-mode">
+                        <option value="free">Volná hra bez žetonů</option>
+                        <option value="casino">Kasino s virtuálními žetony</option>
+                    </select>
+                </div>
+                <div class="field-group">
+                    <label for="game-speed">Rychlost hry</label>
+                    <select id="game-speed">
+                        <option value="slow">Pomalá – vhodná pro odečítač</option>
+                        <option value="normal" selected>Normální</option>
+                        <option value="fast">Rychlá</option>
+                    </select>
+                </div>
+                <div class="field-group">
+                    <label for="volume-control">Hlasitost: <span id="volume-value">60 %</span></label>
+                    <input id="volume-control" type="range" min="0" max="100" step="5" value="60">
+                </div>
+                <button id="mute-btn" type="button" aria-pressed="false">Zvuk: zapnutý</button>
+            </div>
+            <div id="casino-panel" class="casino-panel" hidden>
+                <div class="casino-summary">
+                    <p>Kapitál: <span id="bankroll-display">1 000</span> žetonů</p>
+                    <div class="field-group compact-field">
+                        <label for="bet-input">Sázka na jednu ruku</label>
+                        <input id="bet-input" type="number" min="10" step="10" value="50" inputmode="numeric">
+                    </div>
+                    <button id="reset-bankroll-btn" type="button" hidden>Obnovit počáteční kapitál</button>
+                </div>
+                <p id="casino-warning" class="warning-text" hidden>Na další minimální sázku už nemáš dost žetonů.</p>
+            </div>
+        </section>
+
+        <section class="hand-section" aria-labelledby="dealer-heading">
+            <h2 id="dealer-heading">Karty dealera: <span id="dealer-score">0</span></h2>
+            <div id="dealer-cards" class="cards-display" role="group" aria-label="Karty dealera"></div>
+        </section>
+
+        <section class="hand-section" aria-labelledby="player-heading">
+            <h2 id="player-heading">Tvoje ruce: <span id="player-score">0</span></h2>
+            <div id="player-cards" class="player-hands" aria-label="Tvoje karty"></div>
+        </section>
+
+        <div id="game-message" class="message-box" role="region" aria-label="Průběh hry" aria-atomic="true" tabindex="-1">Připraveno ke hře.</div>
+
+        <div class="score-row" aria-label="Souhrn výsledků rukou">
+            <div class="score-display">Výhry: <span id="wins-score">0</span></div>
+            <div class="score-display">Prohry: <span id="losses-score">0</span></div>
+            <div class="score-display">Remízy: <span id="draws-score">0</span></div>
+        </div>
+
+        <div class="game-actions">
+            <button id="hit-btn" aria-label="Vzít další kartu" disabled>Vzít kartu</button>
+            <button id="stand-btn" aria-label="Zůstat s aktuální rukou" disabled>Zůstat</button>
+            <button id="double-down-btn" aria-label="Zdvojnásobit a vzít právě jednu kartu" disabled>Zdvojnásobit</button>
+            <button id="split-btn" aria-label="Rozdělit dvojici karet do dvou rukou" disabled>Rozdělit</button>
+        </div>
+
+        <div id="insurance-actions" class="insurance-actions" role="group" aria-label="Nabídka pojištění" hidden>
+            <button id="insurance-btn" type="button">Pojistit</button>
+            <button id="decline-insurance-btn" type="button">Bez pojištění</button>
+        </div>
+
+        <div class="controls">
+            <button id="new-game-btn" aria-label="Zahájit novou partii">Nová hra</button>
+            <button id="save-game-btn" aria-label="Uložit aktuální hru do souboru">Uložit hru</button>
+            <button id="load-game-btn" aria-label="Načíst hru ze souboru">Načíst hru</button>
+            <button id="help-btn" aria-label="Zobrazit nápovědu">Nápověda</button>
+            <input type="file" id="load-file-input" accept=".json,application/json" class="sr-only" tabindex="-1">
+        </div>
+
+        <section class="statistics-panel" aria-labelledby="statistics-heading">
+            <h2 id="statistics-heading">Statistiky</h2>
+            <div class="stats-grid">
+                <div class="stat-card"><strong>Odehrané partie</strong><span id="rounds-stat">0</span></div>
+                <div class="stat-card"><strong>Úspěšnost rozhodnutých rukou</strong><span id="success-stat">0 %</span></div>
+                <div class="stat-card"><strong>Nejdelší série výher</strong><span id="win-streak-stat">0</span></div>
+                <div class="stat-card"><strong>Nejdelší série proher</strong><span id="loss-streak-stat">0</span></div>
+                <div class="stat-card"><strong>Blackjacky</strong><span id="blackjacks-stat">0</span></div>
+                <div id="casino-net-card" class="stat-card" hidden><strong>Celková bilance kasina</strong><span id="casino-net-stat">0</span></div>
+                <div id="highest-bankroll-card" class="stat-card" hidden><strong>Nejvyšší kapitál</strong><span id="highest-bankroll-stat">1 000</span></div>
+            </div>
+            <details class="history-details">
+                <summary>Historie posledních partií</summary>
+                <ol id="history-list" class="history-list"><li>Zatím nebyla odehrána žádná partie.</li></ol>
+            </details>
+        </section>
+    </main>
+
+    <div id="screen-reader-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <div id="helpModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle" aria-describedby="helpModalDescription" hidden>
+        <div class="modal-content">
+            <h3 id="helpModalTitle">Pravidla a ovládání Blackjacku</h3>
+            <p id="helpModalDescription">Cílem je získat hodnotu co nejblíže 21 a nepřekročit ji.</p>
+            <ul>
+                <li><strong>Volná hra:</strong> Hraje se bez žetonů. Zdvojnásobení znamená vzít právě jednu kartu a ukončit tah.</li>
+                <li><strong>Kasino:</strong> Začínáš s 1 000 virtuálními žetony. Běžná výhra vyplácí 1:1, blackjack 3:2. Po vyčerpání kapitálu jej můžeš obnovit.</li>
+                <li><strong>Rozdělit:</strong> Dvě karty stejné hodnoty lze rozdělit až do čtyř rukou. V kasinu se na novou ruku vloží stejná sázka. Blackjack po rozdělení se počítá jako běžná hodnota 21.</li>
+                <li><strong>Pojištění:</strong> V kasinu se nabízí, když dealer ukazuje eso. Stojí polovinu základní sázky a při blackjacku dealera vyplácí 2:1.</li>
+                <li><strong>Dealer:</strong> Bere do 17 a na 17 zůstává. Jeho skrytá karta se po skončení vždy odkryje.</li>
+                <li><strong>Ovládání:</strong> Tabulátorem procházíš prvky, Enterem nebo mezerníkem aktivuješ tlačítko a Escape zavře nápovědu. Mezi tlačítky jedné skupiny lze přecházet šipkami.</li>
+                <li><strong>Rychlost:</strong> Pomalé tempo nechává více času oznámením odečítače. Hlasitost lze měnit nebo zvuk zcela vypnout.</li>
+                <li>Všechny žetony jsou pouze virtuální a nemají žádnou peněžní hodnotu.</li>
+            </ul>
+            <div class="modal-buttons"><button id="closeHelpModalBtn">Rozumím, zavřít</button></div>
+        </div>
+    </div>
+
+    <!-- Herní logika je v následujícím offline skriptu. -->
+
+    <script>
+        (() => {
+            'use strict';
+
+            const STARTING_BANKROLL = 1000;
+            const MIN_BET = 10;
+            const MAX_HANDS = 4;
+            const SAVE_VERSION = 4;
+            const SUITS = ['Srdce', 'Káry', 'Kříže', 'Piky'];
+            const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+            const SPEEDS = {
+                slow: { deal: 900, action: 1400, dealer: 1800, announce: 1500 },
+                normal: { deal: 350, action: 700, dealer: 1000, announce: 900 },
+                fast: { deal: 90, action: 180, dealer: 320, announce: 500 }
+            };
+            const ACTIVE_PHASES = ['dealing', 'insurance', 'player', 'dealer'];
+            const STABLE_PHASES = ['idle', 'insurance', 'player', 'finished'];
+
+            const byId = id => document.getElementById(id);
+            const ui = {
+                gameContainer: byId('game-container'),
+                dealerCards: byId('dealer-cards'), dealerScore: byId('dealer-score'),
+                playerCards: byId('player-cards'), playerScore: byId('player-score'),
+                message: byId('game-message'), announcer: byId('screen-reader-announcer'),
+                wins: byId('wins-score'), losses: byId('losses-score'), draws: byId('draws-score'),
+                hit: byId('hit-btn'), stand: byId('stand-btn'), double: byId('double-down-btn'), split: byId('split-btn'),
+                insuranceActions: byId('insurance-actions'), insurance: byId('insurance-btn'), declineInsurance: byId('decline-insurance-btn'),
+                newGame: byId('new-game-btn'), save: byId('save-game-btn'), load: byId('load-game-btn'), loadInput: byId('load-file-input'), help: byId('help-btn'),
+                mode: byId('game-mode'), speed: byId('game-speed'), volume: byId('volume-control'), volumeValue: byId('volume-value'), mute: byId('mute-btn'),
+                casinoPanel: byId('casino-panel'), bankroll: byId('bankroll-display'), bet: byId('bet-input'), resetBankroll: byId('reset-bankroll-btn'), casinoWarning: byId('casino-warning'),
+                roundsStat: byId('rounds-stat'), successStat: byId('success-stat'), winStreakStat: byId('win-streak-stat'), lossStreakStat: byId('loss-streak-stat'), blackjacksStat: byId('blackjacks-stat'),
+                casinoNetCard: byId('casino-net-card'), casinoNetStat: byId('casino-net-stat'), highestBankrollCard: byId('highest-bankroll-card'), highestBankrollStat: byId('highest-bankroll-stat'), history: byId('history-list'),
+                helpModal: byId('helpModal'), closeHelp: byId('closeHelpModalBtn')
+            };
+
+            const defaultStats = () => ({
+                rounds: 0, wins: 0, losses: 0, draws: 0, blackjacks: 0,
+                currentWinStreak: 0, currentLossStreak: 0,
+                longestWinStreak: 0, longestLossStreak: 0,
+                casinoNet: 0, highestBankroll: STARTING_BANKROLL
+            });
+            const newHand = (cards = [], bet = 0, fromSplit = false) => ({
+                cards, bet, fromSplit, doubled: false, stood: false,
+                outcome: null, resultText: '', payout: 0
+            });
+
+            let deck = [];
+            let dealerCards = [];
+            let playerHands = [];
+            let activeHandIndex = 0;
+            let phase = 'idle';
+            let mode = 'free';
+            let bankroll = STARTING_BANKROLL;
+            let selectedBet = 50;
+            let insuranceBet = 0;
+            let roundStartingBankroll = STARTING_BANKROLL;
+            let stats = defaultStats();
+            let history = [];
+            let settings = { speed: 'normal', volume: 0.6, muted: false };
+            let roundId = 0;
+            let lastFocusedElement = null;
+            const pendingTimers = new Set();
+
+            let audioContext = null;
+            let audioStarted = false;
+            let announcementTimer = null;
+            let announcementQueue = [];
+
+            const speed = key => SPEEDS[settings.speed][key];
+            const formatChips = value => new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 1 }).format(value);
+            const cardName = card => `${card.rank} ${card.suit}`;
+            const handScore = hand => calculateScore(hand.cards);
+            const isBlackjack = hand => hand.cards.length === 2 && handScore(hand) === 21 && !hand.fromSplit;
+            const currentHand = () => playerHands[activeHandIndex] || null;
+
+            function schedule(callback, delay, expectedRound = roundId) {
+                const id = window.setTimeout(() => {
+                    pendingTimers.delete(id);
+                    if (expectedRound === roundId) callback();
+                }, delay);
+                pendingTimers.add(id);
+                return id;
+            }
+
+            function cancelPendingTimers() {
+                pendingTimers.forEach(id => window.clearTimeout(id));
+                pendingTimers.clear();
+            }
+
+            function clearAnnouncements() {
+                announcementQueue = [];
+                if (announcementTimer !== null) window.clearTimeout(announcementTimer);
+                announcementTimer = null;
+                ui.announcer.textContent = '';
+            }
+
+            function focusElement(element) {
+                if (!element || element.hidden || element.disabled) return;
+                try {
+                    element.focus({ preventScroll: true });
+                } catch (error) {
+                    element.focus();
+                }
+            }
+
+            function focusControlAfterUpdate(element, expectedPhase = phase) {
+                const expectedRound = roundId;
+                window.setTimeout(() => {
+                    if (roundId === expectedRound && phase === expectedPhase) focusElement(element);
+                }, 0);
+            }
+
+            function announce(message, options = {}) {
+                ui.message.textContent = message;
+                if (options.interrupt) clearAnnouncements();
+                announcementQueue.push(message);
+                processAnnouncementQueue();
+            }
+
+            function processAnnouncementQueue() {
+                if (announcementTimer !== null || announcementQueue.length === 0) return;
+                const message = announcementQueue.shift();
+                ui.announcer.textContent = '';
+                void ui.announcer.offsetWidth;
+                ui.announcer.textContent = message;
+                announcementTimer = window.setTimeout(() => {
+                    announcementTimer = null;
+                    processAnnouncementQueue();
+                }, speed('announce'));
+            }
+
+            async function startAudio() {
+                if (audioStarted || settings.muted || settings.volume === 0) return;
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!audioContext) audioContext = new AudioContextClass();
+                    await audioContext.resume();
+                    audioStarted = audioContext.state === 'running';
+                } catch (error) {
+                    console.warn('Zvuk se nepodařilo spustit:', error);
+                }
+            }
+
+            function playSound(kind) {
+                if (!audioStarted || !audioContext || settings.muted || settings.volume === 0) return;
+                const sounds = {
+                    deal: [[220, 0.055, 0, 'sine']],
+                    chip: [[740, 0.045, 0, 'triangle'], [980, 0.05, 0.055, 'triangle']],
+                    stand: [[280, 0.1, 0, 'triangle']],
+                    split: [[420, 0.08, 0, 'square'], [620, 0.08, 0.1, 'square']],
+                    insurance: [[300, 0.1, 0, 'sine'], [360, 0.13, 0.12, 'sine']],
+                    win: [[523, 0.12, 0, 'sine'], [659, 0.12, 0.13, 'sine'], [784, 0.22, 0.26, 'sine']],
+                    payout: [[660, 0.07, 0, 'triangle'], [880, 0.07, 0.08, 'triangle'], [1100, 0.16, 0.17, 'triangle']],
+                    lose: [[180, 0.13, 0, 'sawtooth'], [120, 0.22, 0.14, 'sawtooth']],
+                    draw: [[392, 0.18, 0, 'sine'], [392, 0.18, 0.2, 'sine']]
+                };
+                const now = audioContext.currentTime;
+                for (const [frequency, duration, offset, type] of sounds[kind] || sounds.deal) {
+                    const oscillator = audioContext.createOscillator();
+                    const gain = audioContext.createGain();
+                    const start = now + offset;
+                    oscillator.type = type;
+                    oscillator.frequency.setValueAtTime(frequency, start);
+                    gain.gain.setValueAtTime(0.0001, start);
+                    gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, 0.16 * settings.volume), start + 0.01);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+                    oscillator.connect(gain).connect(audioContext.destination);
+                    oscillator.start(start);
+                    oscillator.stop(start + duration + 0.03);
+                }
+            }
+
+            function createDeck() {
+                const cards = [];
+                for (const suit of SUITS) for (const rank of RANKS) cards.push({ rank, suit });
+                for (let i = cards.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [cards[i], cards[j]] = [cards[j], cards[i]];
+                }
+                return cards;
+            }
+
+            function getCardValue(card) {
+                if (['J', 'Q', 'K'].includes(card.rank)) return 10;
+                if (card.rank === 'A') return 11;
+                return Number(card.rank);
+            }
+
+            function calculateScore(cards) {
+                let total = 0;
+                let aces = 0;
+                for (const card of cards) {
+                    total += getCardValue(card);
+                    if (card.rank === 'A') aces++;
+                }
+                while (total > 21 && aces > 0) {
+                    total -= 10;
+                    aces--;
+                }
+                return total;
+            }
+
+            function createCardElement(card, hidden = false) {
+                const element = document.createElement('div');
+                element.className = hidden ? 'card hidden' : 'card';
+                element.textContent = hidden ? 'Skrytá karta' : cardName(card);
+                element.setAttribute('aria-label', hidden ? 'Skrytá karta dealera' : `Karta: ${cardName(card)}`);
+                return element;
+            }
+
+            function dealerCardIsHidden() {
+                return ['dealing', 'insurance', 'player'].includes(phase);
+            }
+
+            function renderDealer() {
+                ui.dealerCards.innerHTML = '';
+                const descriptions = [];
+                dealerCards.forEach((card, index) => {
+                    const hidden = index === 1 && dealerCardIsHidden();
+                    ui.dealerCards.appendChild(createCardElement(card, hidden));
+                    descriptions.push(hidden ? 'Skrytá karta dealera' : cardName(card));
+                });
+                ui.dealerCards.setAttribute('aria-label', descriptions.length ? descriptions.join(', ') : 'Dealer zatím nemá karty');
+                if (dealerCards.length === 0) ui.dealerScore.textContent = '0';
+                else ui.dealerScore.textContent = dealerCardIsHidden() ? getCardValue(dealerCards[0]) : calculateScore(dealerCards);
+            }
+
+            function renderPlayerHands() {
+                ui.playerCards.innerHTML = '';
+                if (playerHands.length === 0) {
+                    const empty = document.createElement('p');
+                    empty.textContent = 'Zatím nejsou rozdány žádné karty.';
+                    ui.playerCards.appendChild(empty);
+                    ui.playerScore.textContent = '0';
+                    return;
+                }
+                playerHands.forEach((hand, index) => {
+                    const section = document.createElement('section');
+                    section.className = `player-hand${phase === 'player' && index === activeHandIndex ? ' active-hand' : ''}`;
+                    const score = handScore(hand);
+                    section.setAttribute('aria-label', `Ruka ${index + 1}, skóre ${score}${index === activeHandIndex && phase === 'player' ? ', právě hraje' : ''}`);
+                    const heading = document.createElement('h3');
+                    heading.textContent = `Ruka ${index + 1}${phase === 'player' && index === activeHandIndex ? ' – právě hraje' : ''}: ${score}`;
+                    section.appendChild(heading);
+                    const cards = document.createElement('div');
+                    cards.className = 'cards-display';
+                    hand.cards.forEach(card => cards.appendChild(createCardElement(card)));
+                    section.appendChild(cards);
+                    if (mode === 'casino') {
+                        const wager = document.createElement('p');
+                        wager.className = 'hand-meta';
+                        wager.textContent = `Sázka: ${formatChips(hand.bet)} žetonů${hand.doubled ? ' – zdvojnásobeno' : ''}`;
+                        section.appendChild(wager);
+                    }
+                    if (hand.resultText) {
+                        const result = document.createElement('p');
+                        result.className = 'hand-result';
+                        result.textContent = hand.resultText;
+                        section.appendChild(result);
+                    }
+                    ui.playerCards.appendChild(section);
+                });
+                const active = currentHand();
+                ui.playerScore.textContent = active ? `ruka ${activeHandIndex + 1}: ${handScore(active)}` : '–';
+            }
+
+            function canSplit(hand) {
+                return Boolean(hand && hand.cards.length === 2 && playerHands.length < MAX_HANDS &&
+                    getCardValue(hand.cards[0]) === getCardValue(hand.cards[1]) &&
+                    (mode === 'free' || bankroll >= hand.bet));
+            }
+
+            function canDouble(hand) {
+                return Boolean(hand && hand.cards.length === 2 && !hand.doubled &&
+                    (mode === 'free' || bankroll >= hand.bet));
+            }
+
+            function updateControls() {
+                const hand = currentHand();
+                const playerTurn = phase === 'player';
+                const controlStates = new Map([
+                    [ui.hit, playerTurn],
+                    [ui.stand, playerTurn],
+                    [ui.double, playerTurn && canDouble(hand)],
+                    [ui.split, playerTurn && canSplit(hand)]
+                ]);
+                const insuranceCost = playerHands[0] ? playerHands[0].bet / 2 : 0;
+                const insuranceVisible = phase === 'insurance';
+                const insuranceEnabled = insuranceVisible && bankroll >= insuranceCost;
+                const active = ACTIVE_PHASES.includes(phase);
+                const saveEnabled = STABLE_PHASES.includes(phase);
+                const betEnabled = !active && mode === 'casino';
+                const outOfChips = mode === 'casino' && bankroll < MIN_BET;
+                const newGameEnabled = !active && !outOfChips;
+
+                const focused = document.activeElement;
+                const focusedActionWillDisable = controlStates.has(focused) && !controlStates.get(focused);
+                const focusedInsuranceWillDisappear = (focused === ui.insurance || focused === ui.declineInsurance) && !insuranceVisible;
+                const focusedControlWillDisable = (focused === ui.insurance && !insuranceEnabled) ||
+                    (focused === ui.newGame && !newGameEnabled) || (focused === ui.save && !saveEnabled) ||
+                    (focused === ui.mode && active) || (focused === ui.bet && !betEnabled);
+                if (focusedActionWillDisable || focusedInsuranceWillDisappear || focusedControlWillDisable) focusElement(ui.message);
+
+                controlStates.forEach((enabled, button) => { button.disabled = !enabled; });
+                ui.insuranceActions.hidden = !insuranceVisible;
+                ui.insurance.textContent = `Pojistit za ${formatChips(insuranceCost)} žetonů`;
+                ui.insurance.disabled = !insuranceEnabled;
+
+                ui.newGame.disabled = !newGameEnabled;
+                ui.save.disabled = !saveEnabled;
+                ui.mode.disabled = active;
+                ui.bet.disabled = !betEnabled;
+                ui.newGame.textContent = mode === 'casino' ? `Rozdat se sázkou ${formatChips(selectedBet)}` : 'Nová hra';
+                ui.newGame.setAttribute('aria-label', mode === 'casino' ? `Rozdat novou partii se sázkou ${formatChips(selectedBet)} žetonů` : 'Zahájit novou volnou partii');
+
+                ui.resetBankroll.hidden = !outOfChips || active;
+                ui.casinoWarning.hidden = !outOfChips;
+            }
+
+            function renderStats() {
+                ui.wins.textContent = stats.wins;
+                ui.losses.textContent = stats.losses;
+                ui.draws.textContent = stats.draws;
+                ui.roundsStat.textContent = stats.rounds;
+                const decided = stats.wins + stats.losses;
+                ui.successStat.textContent = decided ? `${Math.round(stats.wins / decided * 100)} %` : '0 %';
+                ui.winStreakStat.textContent = stats.longestWinStreak;
+                ui.lossStreakStat.textContent = stats.longestLossStreak;
+                ui.blackjacksStat.textContent = stats.blackjacks;
+                ui.casinoNetStat.textContent = `${stats.casinoNet >= 0 ? '+' : ''}${formatChips(stats.casinoNet)} žetonů`;
+                ui.highestBankrollStat.textContent = `${formatChips(stats.highestBankroll)} žetonů`;
+                ui.casinoNetCard.hidden = mode !== 'casino';
+                ui.highestBankrollCard.hidden = mode !== 'casino';
+
+                ui.history.innerHTML = '';
+                if (history.length === 0) {
+                    const item = document.createElement('li');
+                    item.textContent = 'Zatím nebyla odehrána žádná partie.';
+                    ui.history.appendChild(item);
+                } else {
+                    [...history].reverse().slice(0, 50).forEach(entry => {
+                        const item = document.createElement('li');
+                        item.textContent = `${entry.when} – ${entry.mode === 'casino' ? 'Kasino' : 'Volná hra'}: ${entry.summary}${entry.mode === 'casino' ? `, bilance ${entry.net >= 0 ? '+' : ''}${formatChips(entry.net)} žetonů` : ''}.`;
+                        ui.history.appendChild(item);
+                    });
+                }
+            }
+
+            function renderSettings() {
+                ui.mode.value = mode;
+                ui.speed.value = settings.speed;
+                ui.volume.value = String(Math.round(settings.volume * 100));
+                ui.volumeValue.textContent = `${Math.round(settings.volume * 100)} %`;
+                ui.mute.textContent = settings.muted ? 'Zvuk: vypnutý' : 'Zvuk: zapnutý';
+                ui.mute.setAttribute('aria-pressed', String(settings.muted));
+                ui.casinoPanel.hidden = mode !== 'casino';
+                ui.bankroll.textContent = formatChips(bankroll);
+                ui.bet.value = String(selectedBet);
+                ui.bet.max = String(Math.max(MIN_BET, Math.floor(bankroll / MIN_BET) * MIN_BET));
+            }
+
+            function renderAll() {
+                renderDealer();
+                renderPlayerHands();
+                renderSettings();
+                renderStats();
+                updateControls();
+            }
+
+            function drawCard(target) {
+                const card = deck.pop();
+                if (!card) throw new Error('Balíček je neočekávaně prázdný.');
+                target.push(card);
+                playSound('deal');
+                renderDealer();
+                renderPlayerHands();
+                return card;
+            }
+
+            function normalizeBet() {
+                const raw = Number(ui.bet.value);
+                const maximum = Math.max(MIN_BET, Math.floor(bankroll / MIN_BET) * MIN_BET);
+                const normalized = Math.min(maximum, Math.max(MIN_BET, Math.round(raw / MIN_BET) * MIN_BET));
+                selectedBet = Number.isFinite(normalized) ? normalized : MIN_BET;
+                ui.bet.value = String(selectedBet);
+                renderSettings();
+                updateControls();
+            }
+
+            function startNewRound() {
+                if (ACTIVE_PHASES.includes(phase)) return;
+                if (mode === 'casino') {
+                    normalizeBet();
+                    if (bankroll < MIN_BET || selectedBet > bankroll) {
+                        announce('Na zvolenou sázku nemáš dost žetonů.', { interrupt: true });
+                        return;
+                    }
+                }
+                cancelPendingTimers();
+                clearAnnouncements();
+                roundId++;
+                phase = 'dealing';
+                deck = createDeck();
+                dealerCards = [];
+                insuranceBet = 0;
+                activeHandIndex = 0;
+                roundStartingBankroll = bankroll;
+                const openingBet = mode === 'casino' ? selectedBet : 0;
+                playerHands = [newHand([], openingBet, false)];
+                if (mode === 'casino') {
+                    bankroll -= openingBet;
+                    playSound('chip');
+                }
+                renderAll();
+                announce(mode === 'casino' ? `Začíná partie. Sázíš ${formatChips(openingBet)} žetonů.` : 'Začíná nová volná partie.', { interrupt: true });
+
+                const targets = [playerHands[0].cards, dealerCards, playerHands[0].cards, dealerCards];
+                const dealStep = index => {
+                    if (index >= targets.length) {
+                        finishInitialDeal();
+                        return;
+                    }
+                    drawCard(targets[index]);
+                    schedule(() => dealStep(index + 1), speed('deal'));
+                };
+                schedule(() => dealStep(0), speed('deal'));
+            }
+
+            function finishInitialDeal() {
+                const player = playerHands[0];
+                const playerText = player.cards.map(cardName).join(' a ');
+                const upCard = dealerCards[0];
+                renderAll();
+                announce(`Rozdáno. Máš ${playerText}, skóre ${handScore(player)}. Dealer ukazuje ${cardName(upCard)}.`);
+
+                if (mode === 'casino' && upCard.rank === 'A') {
+                    phase = 'insurance';
+                    renderAll();
+                    const cost = player.bet / 2;
+                    announce(`Dealer ukazuje eso. Můžeš se pojistit za ${formatChips(cost)} žetonů.`);
+                    focusControlAfterUpdate(ui.insurance.disabled ? ui.declineInsurance : ui.insurance, 'insurance');
+                    return;
+                }
+
+                if (dealerHasBlackjack() || isBlackjack(player)) {
+                    beginDealerTurn(true);
+                    return;
+                }
+                beginPlayerTurn();
+            }
+
+            function dealerHasBlackjack() {
+                return dealerCards.length === 2 && calculateScore(dealerCards) === 21;
+            }
+
+            function beginPlayerTurn() {
+                phase = 'player';
+                const next = playerHands.findIndex(hand => !hand.stood && handScore(hand) <= 21);
+                activeHandIndex = next >= 0 ? next : 0;
+                renderAll();
+                announce(`Hraje ruka ${activeHandIndex + 1}. Skóre ${handScore(currentHand())}.`);
+                focusControlAfterUpdate(ui.hit, 'player');
+            }
+
+            function chooseInsurance(takeInsurance) {
+                if (phase !== 'insurance') return;
+                const cost = playerHands[0].bet / 2;
+                if (takeInsurance) {
+                    if (bankroll < cost) return;
+                    bankroll -= cost;
+                    insuranceBet = cost;
+                    playSound('insurance');
+                    announce(`Pojištění za ${formatChips(cost)} žetonů bylo přijato.`);
+                } else {
+                    insuranceBet = 0;
+                    announce('Pokračuješ bez pojištění.');
+                }
+                focusElement(ui.message);
+                phase = 'dealing';
+                renderAll();
+                schedule(resolveInsurancePeek, speed('action'));
+            }
+
+            function resolveInsurancePeek() {
+                if (dealerHasBlackjack()) {
+                    if (insuranceBet > 0) {
+                        const insurancePayout = insuranceBet * 3;
+                        bankroll += insurancePayout;
+                        playSound('payout');
+                        announce(`Dealer má blackjack. Pojištění vyplácí ${formatChips(insurancePayout)} žetonů včetně vrácené sázky.`);
+                    } else {
+                        announce('Dealer má blackjack.');
+                    }
+                    beginDealerTurn(true);
+                } else {
+                    announce(insuranceBet > 0 ? 'Dealer blackjack nemá. Pojištění propadá.' : 'Dealer blackjack nemá.');
+                    if (isBlackjack(playerHands[0])) beginDealerTurn(true);
+                    else beginPlayerTurn();
+                }
+            }
+
+            function hit() {
+                if (phase !== 'player') return;
+                const hand = currentHand();
+                const card = drawCard(hand.cards);
+                const score = handScore(hand);
+                announce(`Ruka ${activeHandIndex + 1} dostala ${cardName(card)}. Skóre je ${score}.`);
+                if (score >= 21) {
+                    hand.stood = true;
+                    if (score > 21) announce(`Ruka ${activeHandIndex + 1} překročila 21.`);
+                    advanceToNextHand();
+                } else {
+                    renderAll();
+                }
+            }
+
+            function stand() {
+                if (phase !== 'player') return;
+                const hand = currentHand();
+                hand.stood = true;
+                playSound('stand');
+                announce(`Ruka ${activeHandIndex + 1} zůstává se skóre ${handScore(hand)}.`);
+                advanceToNextHand();
+            }
+
+            function doubleDown() {
+                if (phase !== 'player' || !canDouble(currentHand())) return;
+                const hand = currentHand();
+                if (mode === 'casino') {
+                    bankroll -= hand.bet;
+                    hand.bet *= 2;
+                    playSound('chip');
+                }
+                hand.doubled = true;
+                const card = drawCard(hand.cards);
+                hand.stood = true;
+                announce(`Ruka ${activeHandIndex + 1} zdvojnásobila a dostala ${cardName(card)}. Konečné skóre je ${handScore(hand)}.`);
+                renderAll();
+                advanceToNextHand();
+            }
+
+            function splitHand() {
+                const hand = currentHand();
+                if (phase !== 'player' || !canSplit(hand)) return;
+                if (mode === 'casino') {
+                    bankroll -= hand.bet;
+                    playSound('chip');
+                }
+                const secondCard = hand.cards.pop();
+                hand.fromSplit = true;
+                hand.stood = false;
+                const secondHand = newHand([secondCard], hand.bet, true);
+                playerHands.splice(activeHandIndex + 1, 0, secondHand);
+                phase = 'dealing';
+                playSound('split');
+                renderAll();
+                announce(`Dvojice byla rozdělena. Nyní hraješ ${playerHands.length} ruce.`);
+                schedule(() => {
+                    drawCard(hand.cards);
+                    schedule(() => {
+                        drawCard(secondHand.cards);
+                        phase = 'player';
+                        renderAll();
+                        announce(`Ruka ${activeHandIndex + 1} má skóre ${handScore(hand)}.`);
+                        focusControlAfterUpdate(ui.hit, 'player');
+                    }, speed('deal'));
+                }, speed('deal'));
+            }
+
+            function advanceToNextHand() {
+                renderAll();
+                const next = playerHands.findIndex((hand, index) => index > activeHandIndex && !hand.stood && handScore(hand) <= 21);
+                if (next >= 0) {
+                    activeHandIndex = next;
+                    renderAll();
+                    schedule(() => {
+                        announce(`Na tahu je ruka ${activeHandIndex + 1} se skóre ${handScore(currentHand())}.`);
+                        focusControlAfterUpdate(ui.hit, 'player');
+                    }, speed('action'));
+                    return;
+                }
+                beginDealerTurn(false);
+            }
+
+            function beginDealerTurn(skipDrawing) {
+                focusElement(ui.message);
+                phase = 'dealer';
+                renderAll();
+                const dealerScore = calculateScore(dealerCards);
+                announce(`Dealer odkrývá kartu. Má ${dealerCards.map(cardName).join(' a ')}, skóre ${dealerScore}.`);
+                const allBusted = playerHands.every(hand => handScore(hand) > 21);
+                if (skipDrawing || allBusted || dealerHasBlackjack()) {
+                    schedule(finishRound, speed('action'));
+                    return;
+                }
+                const dealerStep = () => {
+                    const score = calculateScore(dealerCards);
+                    if (score >= 17) {
+                        finishRound();
+                        return;
+                    }
+                    const card = drawCard(dealerCards);
+                    announce(`Dealer dostal ${cardName(card)}. Jeho skóre je ${calculateScore(dealerCards)}.`);
+                    schedule(dealerStep, speed('dealer'));
+                };
+                schedule(dealerStep, speed('dealer'));
+            }
+
+            function evaluateHand(hand, dealerScore) {
+                const score = handScore(hand);
+                const playerBlackjack = isBlackjack(hand);
+                const dealerBlackjack = dealerHasBlackjack();
+                if (score > 21) return 'lose';
+                if (playerBlackjack && !dealerBlackjack) return 'win';
+                if (dealerBlackjack && !playerBlackjack) return 'lose';
+                if (dealerScore > 21 || score > dealerScore) return 'win';
+                if (score < dealerScore) return 'lose';
+                return 'draw';
+            }
+
+            function finishRound() {
+                if (phase !== 'dealer') return;
+                phase = 'finished';
+                cancelPendingTimers();
+                const dealerScore = calculateScore(dealerCards);
+                let roundWins = 0;
+                let roundLosses = 0;
+                let roundDraws = 0;
+
+                playerHands.forEach(hand => {
+                    hand.outcome = evaluateHand(hand, dealerScore);
+                    const blackjack = isBlackjack(hand);
+                    if (blackjack) stats.blackjacks++;
+                    if (hand.outcome === 'win') {
+                        roundWins++;
+                        stats.wins++;
+                        if (mode === 'casino') {
+                            hand.payout = hand.bet * (blackjack ? 2.5 : 2);
+                            bankroll += hand.payout;
+                        }
+                        hand.resultText = blackjack ? 'Blackjack – výhra' : 'Výhra';
+                    } else if (hand.outcome === 'lose') {
+                        roundLosses++;
+                        stats.losses++;
+                        hand.resultText = handScore(hand) > 21 ? 'Prohra – přes 21' : 'Prohra';
+                    } else {
+                        roundDraws++;
+                        stats.draws++;
+                        if (mode === 'casino') {
+                            hand.payout = hand.bet;
+                            bankroll += hand.bet;
+                        }
+                        hand.resultText = 'Remíza';
+                    }
+                    if (mode === 'casino' && hand.payout > 0) hand.resultText += `, výplata ${formatChips(hand.payout)} žetonů`;
+                });
+
+                stats.rounds++;
+                let roundOutcome = 'draw';
+                if (roundWins > roundLosses) roundOutcome = 'win';
+                else if (roundLosses > roundWins) roundOutcome = 'lose';
+                if (roundOutcome === 'win') {
+                    stats.currentWinStreak++;
+                    stats.currentLossStreak = 0;
+                    stats.longestWinStreak = Math.max(stats.longestWinStreak, stats.currentWinStreak);
+                } else if (roundOutcome === 'lose') {
+                    stats.currentLossStreak++;
+                    stats.currentWinStreak = 0;
+                    stats.longestLossStreak = Math.max(stats.longestLossStreak, stats.currentLossStreak);
+                } else {
+                    stats.currentWinStreak = 0;
+                    stats.currentLossStreak = 0;
+                }
+
+                const net = mode === 'casino' ? bankroll - roundStartingBankroll : 0;
+                if (mode === 'casino') {
+                    stats.casinoNet += net;
+                    stats.highestBankroll = Math.max(stats.highestBankroll, bankroll);
+                }
+                const summary = `${roundWins} výher, ${roundLosses} proher, ${roundDraws} remíz`;
+                history.push({ when: new Date().toLocaleString('cs-CZ'), mode, summary, net });
+                history = history.slice(-100);
+                renderAll();
+
+                const casinoText = mode === 'casino' ? ` Bilance partie ${net >= 0 ? 'plus ' : 'minus '}${formatChips(Math.abs(net))} žetonů. Kapitál ${formatChips(bankroll)}.` : '';
+                let insuranceText = '';
+                if (mode === 'casino' && dealerCards[0] && dealerCards[0].rank === 'A') {
+                    if (dealerHasBlackjack()) {
+                        insuranceText = insuranceBet > 0 ? `Dealer měl blackjack. Pojištění vyhrálo a vyplatilo ${formatChips(insuranceBet * 3)} žetonů včetně vrácené sázky. ` : 'Dealer měl blackjack. Pojištění nebylo sjednáno. ';
+                    } else {
+                        insuranceText = insuranceBet > 0 ? 'Dealer blackjack neměl a pojištění propadlo. ' : 'Dealer blackjack neměl; hráč pokračoval bez pojištění. ';
+                    }
+                }
+                announce(`${insuranceText}Konec partie: ${summary}.${casinoText}`, { interrupt: true });
+                focusElement(ui.message);
+                if (mode === 'casino') {
+                    if (net > 0) playSound('payout');
+                    else if (net < 0) playSound('lose');
+                    else playSound('draw');
+                } else if (roundOutcome === 'win') playSound('win');
+                else if (roundOutcome === 'lose') playSound('lose');
+                else playSound('draw');
+            }
+
+            function resetTable(message) {
+                cancelPendingTimers();
+                clearAnnouncements();
+                roundId++;
+                deck = [];
+                dealerCards = [];
+                playerHands = [];
+                activeHandIndex = 0;
+                insuranceBet = 0;
+                phase = 'idle';
+                renderAll();
+                announce(message, { interrupt: true });
+            }
+
+            function resetBankroll() {
+                if (ACTIVE_PHASES.includes(phase)) return;
+                bankroll = STARTING_BANKROLL;
+                selectedBet = 50;
+                stats.highestBankroll = Math.max(stats.highestBankroll, bankroll);
+                renderAll();
+                playSound('payout');
+                announce('Kapitál byl obnoven na 1 000 virtuálních žetonů.', { interrupt: true });
+                ui.newGame.focus();
+            }
+
+            function serializeState() {
+                return {
+                    version: SAVE_VERSION,
+                    mode, phase, deck, dealerCards, playerHands, activeHandIndex,
+                    bankroll, selectedBet, insuranceBet, roundStartingBankroll,
+                    stats, history, settings
+                };
+            }
+
+            function saveGame() {
+                if (!STABLE_PHASES.includes(phase)) return;
+                const blob = new Blob([JSON.stringify(serializeState(), null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'blackjack_ulozena_hra.json';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                URL.revokeObjectURL(url);
+                announce('Hra byla uložena do souboru blackjack_ulozena_hra.json.');
+            }
+
+            function validCard(card) {
+                return card && typeof card === 'object' && RANKS.includes(card.rank) && SUITS.includes(card.suit);
+            }
+
+            function validMoney(value) {
+                return Number.isFinite(value) && value >= 0 && value <= 1000000000;
+            }
+
+            function normalizeStats(value = {}) {
+                const result = defaultStats();
+                const counters = ['rounds', 'wins', 'losses', 'draws', 'blackjacks', 'currentWinStreak', 'currentLossStreak', 'longestWinStreak', 'longestLossStreak'];
+                for (const key of counters) if (Number.isSafeInteger(value[key]) && value[key] >= 0) result[key] = value[key];
+                if (Number.isFinite(value.casinoNet) && Math.abs(value.casinoNet) <= 1000000000) result.casinoNet = value.casinoNet;
+                if (validMoney(value.highestBankroll)) result.highestBankroll = value.highestBankroll;
+                return result;
+            }
+
+            function parseSavedState(text) {
+                if (text.length > 2 * 1024 * 1024) throw new Error('Soubor je příliš velký.');
+                const data = JSON.parse(text);
+                if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Kořen souboru musí být objekt.');
+
+                if (!data.version || data.version < 4) {
+                    if (!Array.isArray(data.playerCards) || !Array.isArray(data.dealerCards) || !Array.isArray(data.deck)) throw new Error('Starší uložená hra nemá očekávaný formát.');
+                    const oldCards = [...data.deck, ...data.playerCards, ...data.dealerCards];
+                    if (!oldCards.every(validCard)) throw new Error('Starší uložená hra obsahuje neplatnou kartu.');
+                    const oldUnique = new Set(oldCards.map(card => `${card.rank}|${card.suit}`));
+                    if (oldUnique.size !== oldCards.length || (oldCards.length !== 0 && oldCards.length !== 52)) throw new Error('Starší uložená hra má neplatný balíček.');
+                    const oldPhase = data.gamePhase === 'player' || data.gameOver === false ? 'player' : (data.playerCards.length ? 'finished' : 'idle');
+                    return {
+                        version: SAVE_VERSION, mode: 'free', phase: oldPhase,
+                        deck: data.deck, dealerCards: data.dealerCards,
+                        playerHands: data.playerCards.length ? [newHand(data.playerCards, 0, false)] : [],
+                        activeHandIndex: 0, bankroll: STARTING_BANKROLL, selectedBet: 50,
+                        insuranceBet: 0, roundStartingBankroll: STARTING_BANKROLL,
+                        stats: normalizeStats({ wins: data.wins, losses: data.losses, draws: data.draws }),
+                        history: [], settings: { speed: 'normal', volume: 0.6, muted: false }
+                    };
+                }
+
+                if (!['free', 'casino'].includes(data.mode)) throw new Error('Neplatný herní režim.');
+                if (!STABLE_PHASES.includes(data.phase)) throw new Error('Hra byla uložena v nepodporované fázi.');
+                if (!Array.isArray(data.deck) || !Array.isArray(data.dealerCards) || !Array.isArray(data.playerHands) || data.playerHands.length > MAX_HANDS) throw new Error('Neplatné rozložení karet.');
+                const hands = data.playerHands.map(hand => {
+                    if (!hand || !Array.isArray(hand.cards) || !validMoney(hand.bet)) throw new Error('Neplatná ruka hráče.');
+                    return {
+                        cards: hand.cards, bet: hand.bet, fromSplit: Boolean(hand.fromSplit),
+                        doubled: Boolean(hand.doubled), stood: Boolean(hand.stood),
+                        outcome: ['win', 'lose', 'draw'].includes(hand.outcome) ? hand.outcome : null,
+                        resultText: typeof hand.resultText === 'string' ? hand.resultText.slice(0, 200) : '',
+                        payout: validMoney(hand.payout) ? hand.payout : 0
+                    };
+                });
+                const allCards = [...data.deck, ...data.dealerCards, ...hands.flatMap(hand => hand.cards)];
+                if (!allCards.every(validCard)) throw new Error('Soubor obsahuje neplatnou kartu.');
+                const unique = new Set(allCards.map(card => `${card.rank}|${card.suit}`));
+                if (unique.size !== allCards.length) throw new Error('Soubor obsahuje duplicitní kartu.');
+                if (data.phase === 'idle' ? allCards.length !== 0 : allCards.length !== 52) throw new Error('Počet karet neodpovídá stavu hry.');
+                if (data.phase !== 'idle' && (hands.length === 0 || data.dealerCards.length < 2)) throw new Error('V uložené partii chybějí počáteční karty.');
+                if (data.phase !== 'idle' && (data.dealerCards.length > 11 || hands.some(hand => hand.cards.length < 2 || hand.cards.length > 11))) throw new Error('Některá ruka má neplatný počet karet.');
+                if (['player', 'insurance'].includes(data.phase) && data.dealerCards.length !== 2) throw new Error('Rozehraná partie má neplatnou ruku dealera.');
+                if (data.phase === 'insurance' && (data.mode !== 'casino' || data.dealerCards[0]?.rank !== 'A' || hands.length !== 1)) throw new Error('Nabídka pojištění neodpovídá stavu hry.');
+                if (!Number.isInteger(data.activeHandIndex) || data.activeHandIndex < 0 || data.activeHandIndex >= Math.max(1, hands.length)) throw new Error('Neplatná aktivní ruka.');
+                if (data.phase === 'player' && (hands[data.activeHandIndex].stood || handScore(hands[data.activeHandIndex]) >= 21)) throw new Error('Aktivní ruka už nemůže pokračovat ve hře.');
+                if (![data.bankroll, data.selectedBet, data.insuranceBet, data.roundStartingBankroll].every(validMoney)) throw new Error('Neplatný stav žetonů.');
+                if (data.mode === 'casino' && data.phase !== 'idle' && hands.some(hand => hand.bet < MIN_BET)) throw new Error('Kasino obsahuje neplatnou sázku.');
+                if (data.mode === 'free' && hands.some(hand => hand.bet !== 0)) throw new Error('Volná hra nesmí obsahovat sázku.');
+                if (!data.settings || !SPEEDS[data.settings.speed] || !Number.isFinite(data.settings.volume)) throw new Error('Neplatné nastavení hry.');
+
+                const safeHistory = Array.isArray(data.history) ? data.history.slice(-100).map(entry => ({
+                    when: String(entry.when || '').slice(0, 60),
+                    mode: entry.mode === 'casino' ? 'casino' : 'free',
+                    summary: String(entry.summary || '').slice(0, 200),
+                    net: Number.isFinite(entry.net) ? entry.net : 0
+                })) : [];
+                return {
+                    version: SAVE_VERSION, mode: data.mode, phase: data.phase,
+                    deck: data.deck, dealerCards: data.dealerCards, playerHands: hands,
+                    activeHandIndex: data.activeHandIndex, bankroll: data.bankroll,
+                    selectedBet: data.selectedBet, insuranceBet: data.insuranceBet,
+                    roundStartingBankroll: data.roundStartingBankroll,
+                    stats: normalizeStats(data.stats), history: safeHistory,
+                    settings: { speed: data.settings.speed, volume: Math.min(1, Math.max(0, data.settings.volume)), muted: Boolean(data.settings.muted) }
+                };
+            }
+
+            function applyLoadedState(data) {
+                cancelPendingTimers();
+                clearAnnouncements();
+                roundId++;
+                mode = data.mode;
+                phase = data.phase;
+                deck = data.deck;
+                dealerCards = data.dealerCards;
+                playerHands = data.playerHands;
+                activeHandIndex = data.activeHandIndex;
+                bankroll = data.bankroll;
+                selectedBet = data.selectedBet;
+                insuranceBet = data.insuranceBet;
+                roundStartingBankroll = data.roundStartingBankroll;
+                stats = data.stats;
+                history = data.history;
+                settings = data.settings;
+                renderAll();
+                const detail = phase === 'player' ? `Pokračuje ruka ${activeHandIndex + 1} se skóre ${handScore(currentHand())}.` :
+                    phase === 'insurance' ? 'Čeká se na rozhodnutí o pojištění.' :
+                    phase === 'finished' ? 'Načtená partie je ukončená.' : 'Můžeš zahájit novou partii.';
+                announce(`Hra byla načtena. ${detail}`, { interrupt: true });
+                if (phase === 'player') focusControlAfterUpdate(ui.hit, 'player');
+                else if (phase === 'insurance') focusControlAfterUpdate(ui.declineInsurance, 'insurance');
+                else focusElement(ui.newGame);
+            }
+
+            function openLoadDialog() {
+                lastFocusedElement = document.activeElement;
+                ui.loadInput.value = '';
+                ui.loadInput.click();
+            }
+
+            function showHelp() {
+                lastFocusedElement = document.activeElement;
+                ui.helpModal.hidden = false;
+                ui.gameContainer.inert = true;
+                ui.closeHelp.focus();
+                announce('Otevřena nápověda. Zavřeš ji tlačítkem Rozumím nebo klávesou Escape.');
+            }
+
+            function closeHelp() {
+                ui.helpModal.hidden = true;
+                ui.gameContainer.inert = false;
+                if (lastFocusedElement) lastFocusedElement.focus();
+            }
+
+            ui.newGame.addEventListener('click', startNewRound);
+            ui.hit.addEventListener('click', hit);
+            ui.stand.addEventListener('click', stand);
+            ui.double.addEventListener('click', doubleDown);
+            ui.split.addEventListener('click', splitHand);
+            ui.insurance.addEventListener('click', () => chooseInsurance(true));
+            ui.declineInsurance.addEventListener('click', () => chooseInsurance(false));
+            ui.save.addEventListener('click', saveGame);
+            ui.load.addEventListener('click', openLoadDialog);
+            ui.help.addEventListener('click', showHelp);
+            ui.closeHelp.addEventListener('click', closeHelp);
+            ui.helpModal.addEventListener('click', event => { if (event.target === ui.helpModal) closeHelp(); });
+            ui.resetBankroll.addEventListener('click', resetBankroll);
+
+            ui.mode.addEventListener('change', () => {
+                if (ACTIVE_PHASES.includes(phase)) return;
+                mode = ui.mode.value;
+                resetTable(mode === 'casino' ? 'Zapnut režim kasina s virtuálními žetony.' : 'Zapnuta volná hra bez žetonů.');
+            });
+            ui.speed.addEventListener('change', () => {
+                settings.speed = ui.speed.value;
+                announce(`Rychlost hry: ${settings.speed === 'slow' ? 'pomalá' : settings.speed === 'fast' ? 'rychlá' : 'normální'}.`);
+            });
+            ui.volume.addEventListener('input', () => {
+                settings.volume = Number(ui.volume.value) / 100;
+                ui.volumeValue.textContent = `${ui.volume.value} %`;
+            });
+            ui.volume.addEventListener('change', () => {
+                if (settings.volume > 0) startAudio().then(() => playSound('chip'));
+                announce(`Hlasitost nastavena na ${ui.volume.value} procent.`);
+            });
+            ui.mute.addEventListener('click', () => {
+                settings.muted = !settings.muted;
+                renderSettings();
+                if (!settings.muted) startAudio().then(() => playSound('chip'));
+                announce(settings.muted ? 'Zvuk je vypnutý.' : 'Zvuk je zapnutý.');
+            });
+            ui.bet.addEventListener('change', normalizeBet);
+
+            ui.loadInput.addEventListener('change', event => {
+                const file = event.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = loadEvent => {
+                    try {
+                        applyLoadedState(parseSavedState(loadEvent.target.result));
+                    } catch (error) {
+                        console.error('Chyba při načítání hry:', error);
+                        announce(`Hru nelze načíst: ${error.message}`, { interrupt: true });
+                        if (lastFocusedElement) lastFocusedElement.focus();
+                    } finally {
+                        ui.loadInput.value = '';
+                    }
+                };
+                reader.onerror = () => announce('Soubor se nepodařilo přečíst.', { interrupt: true });
+                reader.readAsText(file);
+            });
+
+            document.body.addEventListener('pointerdown', startAudio);
+            document.body.addEventListener('keydown', startAudio);
+            document.addEventListener('keydown', event => {
+                if (!ui.helpModal.hidden) {
+                    if (event.key === 'Escape') {
+                        event.preventDefault();
+                        closeHelp();
+                    } else if (event.key === 'Tab') {
+                        event.preventDefault();
+                        ui.closeHelp.focus();
+                    }
+                    return;
+                }
+                const active = document.activeElement;
+                const groups = [
+                    Array.from(document.querySelectorAll('.game-actions button:not([disabled])')),
+                    Array.from(document.querySelectorAll('.controls button:not([disabled])')),
+                    Array.from(document.querySelectorAll('.insurance-actions button:not([disabled])'))
+                ];
+                const group = groups.find(items => items.includes(active));
+                if (group && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+                    event.preventDefault();
+                    const direction = event.key === 'ArrowRight' ? 1 : -1;
+                    const index = group.indexOf(active);
+                    group[(index + direction + group.length) % group.length].focus();
+                }
+            });
+
+            renderAll();
+            announce('Vítej v Blackjacku. Zvol režim a stiskni tlačítko Nová hra.', { interrupt: true });
+            ui.newGame.focus();
+
+            window.BlackjackTestAPI = {
+                calculateScore, parseSavedState, serializeState,
+                startNewRound, hit, stand, doubleDown, splitHand, chooseInsurance,
+                snapshot: () => ({ deck, dealerCards, playerHands, activeHandIndex, phase, mode, bankroll, selectedBet, insuranceBet, roundStartingBankroll, stats, history, settings }),
+                setStateForTest: value => {
+                    if (value.deck) deck = value.deck;
+                    if (value.dealerCards) dealerCards = value.dealerCards;
+                    if (value.playerHands) playerHands = value.playerHands;
+                    if (value.activeHandIndex !== undefined) activeHandIndex = value.activeHandIndex;
+                    if (value.phase) phase = value.phase;
+                    if (value.mode) mode = value.mode;
+                    if (value.bankroll !== undefined) bankroll = value.bankroll;
+                    if (value.selectedBet !== undefined) selectedBet = value.selectedBet;
+                    if (value.insuranceBet !== undefined) insuranceBet = value.insuranceBet;
+                    if (value.roundStartingBankroll !== undefined) roundStartingBankroll = value.roundStartingBankroll;
+                    if (value.stats) stats = value.stats;
+                    renderAll();
+                },
+                runDealer: beginDealerTurn,
+                finishRound,
+                renderAll
+            };
+        })();
+    </script>
+</body>
+</html>
